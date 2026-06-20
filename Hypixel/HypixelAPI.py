@@ -97,6 +97,12 @@ class HypixelAPI:
                             self.weekly = {}
                             # - Monthly Stats
                             self.monthly = {}
+                            # - Daily Average
+                            self.daily_avg = None
+                            # - Weekly Average
+                            self.weekly_avg = None
+                            # - Monthly Average
+                            self.monthly_avg = None
                     # - Island Bank Object
                     self.bank = IslandBank()
                     # - Data
@@ -179,6 +185,25 @@ class HypixelAPI:
                     self.bank.net_change = self.bank.total_deposit - self.bank.total_withdraw
                     # - Calculate Revenue
                     self.bank.revenue = self.bank.total_deposit + self.bank.total_withdraw
+                    # - Method to Compute Averages
+                    def _METHOD_COMPUTE_AVERAGES(bucket):
+                        periods = len(bucket)
+
+                        if periods == 0:
+                            return {
+                                "avg_deposit": 0,
+                                "avg_withdraw": 0,
+                                "avg_net": 0
+                            }
+
+                        total_deposit = sum(v["deposit_value"] for v in bucket.values())
+                        total_withdraw = sum(v["withdraw_value"] for v in bucket.values())
+
+                        return {
+                            "avg_deposit": total_deposit / periods,
+                            "avg_withdraw": total_withdraw / periods,
+                            "avg_net": (total_deposit - total_withdraw) / periods
+                        }
                     # - Calculate Stats
                     for t in self.bank.transactions:
                         # - Convert Timestamp
@@ -217,7 +242,7 @@ class HypixelAPI:
                                 bucket[key]["withdraw_value"] += amount
                                 bucket[key]["withdraw_count"] += 1
                     # - Method to Compute Periods Net Change
-                    def _METHOD_COMPUTER_NET_CHANGE(bucket):
+                    def _METHOD_COMPUTE_NET_CHANGE(bucket):
                         return {
                             k: {
                                 **v,
@@ -226,43 +251,93 @@ class HypixelAPI:
                             for k, v in bucket.items()
                         }
                     # - Calculate Daily Net Change
-                    self.bank.daily = _METHOD_COMPUTER_NET_CHANGE(self.bank.daily)
+                    self.bank.daily = _METHOD_COMPUTE_NET_CHANGE(self.bank.daily)
+                    self.bank.daily_avg = _METHOD_COMPUTE_AVERAGES(self.bank.daily)
                     # - Calculate Weekly Net Change
-                    self.bank.weekly = _METHOD_COMPUTER_NET_CHANGE(self.bank.weekly)
+                    self.bank.weekly = _METHOD_COMPUTE_NET_CHANGE(self.bank.weekly)
+                    self.bank.weekly_avg = _METHOD_COMPUTE_AVERAGES(self.bank.weekly)
                     # - Calculate Monthly Net Change
-                    self.bank.monthly = _METHOD_COMPUTER_NET_CHANGE(self.bank.monthly)
+                    self.bank.monthly = _METHOD_COMPUTE_NET_CHANGE(self.bank.monthly)
+                    self.bank.monthly_avg = _METHOD_COMPUTE_AVERAGES(self.bank.monthly)
+                    # - Create Charts Directory
+                    os.makedirs("charts", exist_ok = True)
+                    os.makedirs("charts/island", exist_ok = True)
                     # - Plot Net Change
-                    self.METHOD_PLOT_NET_CHANGE(self.bank.daily, "Daily Net Change")
-                    self.METHOD_PLOT_NET_CHANGE(self.bank.weekly, "Weekly Net Change")
-                    self.METHOD_PLOT_NET_CHANGE(self.bank.monthly, "Monthly Net Change")
-                    # - Plot Deposits/Withdraws
-                    self.METHOD_PLOT_DEPOSIT_WITHDRAW(self.bank.daily, "Daily Deposits/Withdraws")
-                    self.METHOD_PLOT_DEPOSIT_WITHDRAW(self.bank.weekly, "Weekly Deposits/Withdraws")
-                    self.METHOD_PLOT_DEPOSIT_WITHDRAW(self.bank.monthly, "Monthly Deposits/Withdraws")
+                    self.METHOD_PLOT_NET_CHANGE(
+                        self.bank.daily,
+                        "Daily Net Change",
+                        "charts/island/daily_net_change.png"
+                    )
+                    self.METHOD_PLOT_NET_CHANGE(
+                        self.bank.weekly,
+                        "Weekly Net Change",
+                        "charts/island/weekly_net_change.png"
+                    )
+                    self.METHOD_PLOT_NET_CHANGE(
+                        self.bank.monthly,
+                        "Monthly Net Change",
+                        "charts/island/monthly_net_change.png"
+                    )
+                    # - Plot Deposits / Withdraws
+                    self.METHOD_PLOT_DEPOSIT_WITHDRAW(
+                        self.bank.daily,
+                        "Daily Deposits / Withdraws",
+                        "charts/island/daily_deposit_withdraw.png"
+                    )
+                    self.METHOD_PLOT_DEPOSIT_WITHDRAW(
+                        self.bank.weekly,
+                        "Weekly Deposits / Withdraws",
+                        "charts/island/weekly_deposit_withdraw.png"
+                    )
+                    self.METHOD_PLOT_DEPOSIT_WITHDRAW(
+                        self.bank.monthly,
+                        "Monthly Deposits / Withdraws",
+                        "charts/island/monthly_deposit_withdraw.png"
+                    )
                 # - Method to Plot Net Change
-                def METHOD_PLOT_NET_CHANGE(self, data, title):
+                def METHOD_PLOT_NET_CHANGE(self, data, title, filename):
+                    if not data:
+                        return
                     keys = sorted(data.keys())
                     values = [data[k]["net_change"] for k in keys]
-                    plt.figure()
-                    plt.plot(keys, values)
+                    fig, ax = plt.subplots(figsize=(12, 6))
+                    ax.plot(keys, values, marker="o", linewidth=2)
+                    ax.set_title(title)
+                    ax.set_xlabel("Period")
+                    ax.set_ylabel("Coins")
+                    ax.grid(True, alpha=0.3)
                     plt.xticks(rotation=45)
-                    plt.title(title)
                     plt.tight_layout()
-                    plt.savefig("net_change.png", dpi=300, bbox_inches="tight")
+                    plt.savefig(
+                        filename,
+                        dpi=300,
+                        bbox_inches="tight",
+                        facecolor=fig.get_facecolor()
+                    )
                     plt.close()
                 # - Method to Plot Deposits and Withdraws
-                def METHOD_PLOT_DEPOSIT_WITHDRAW(self, data, title):
+                def METHOD_PLOT_DEPOSIT_WITHDRAW(self, data, title, filename):
+                    if not data:
+                        return
                     keys = sorted(data.keys())
-                    deposit = [data[k]["deposit_value"] for k in keys]
-                    withdraw = [data[k]["withdraw_value"] for k in keys]
-                    plt.figure()
-                    plt.plot(keys, deposit, label="Deposit")
-                    plt.plot(keys, withdraw, label="Withdraw")
-                    plt.legend()
+                    deposits = [data[k]["deposit_value"] for k in keys]
+                    withdraws = [data[k]["withdraw_value"] for k in keys]
+                    fig, ax = plt.subplots(figsize=(12, 6))
+                    ax.plot(keys, deposits, marker="o", linewidth=2, label="Deposits")
+                    ax.plot(keys, withdraws, marker="o", linewidth=2, label="Withdraws")
+                    ax.set_title(title)
+                    ax.set_xlabel("Period")
+                    ax.set_ylabel("Coins")
+                    ax.legend()
+                    ax.grid(True, alpha=0.3)
                     plt.xticks(rotation=45)
-                    plt.title(title)
                     plt.tight_layout()
-                    plt.savefig("deposit-withdraw.png", dpi=300, bbox_inches="tight")
+                    plt.savefig(
+                        filename,
+                        dpi=300,
+                        bbox_inches="tight",
+                        facecolor=fig.get_facecolor()
+                    )
                     plt.close()
             # - Method to Initialize HypixelSkyblock Object
             def __init__(self):

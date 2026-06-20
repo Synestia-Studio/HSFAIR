@@ -15,6 +15,15 @@ HYPIXEL_API_KEY = os.environ.get("MINECRAFT_HYPIXEL_API", "NO API KEY")
 # - Minecraft Personal UUID
 MINECRAFT_PERSONAL_UUID = os.environ.get("MINECRAFT_UUID", "NO UUID")
 
-
-def ts_to_dt(ts):
-    return datetime.fromtimestamp(ts / 1000, tz=timezone.utc)
+plt.style.use("dark_background")
+plt.rcParams.update({
+    "figure.facecolor": "#0f1117",
+    "axes.facecolor": "#161b22",
+    "savefig.facecolor": "#0f1117",
+    "axes.edgecolor": "#888888",
+    "grid.color": "#444444",
+    "text.color": "white",
+    "axes.labelcolor": "white",
+    "xtick.color": "white",
+    "ytick.color": "white",
+})
