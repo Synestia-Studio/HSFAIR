@@ -30,14 +30,17 @@ class HypixelAPI:
                 self.skyblock_profiles = None
             # - Method to Set Player's Data
             def METHOD_SET_DATA(self):
+                print(json.dumps(self.complete_data, indent=4))
+                with open("Vematoo.json", "w", encoding="utf-8") as f:
+                    json.dump(self.complete_data, f, indent=4)
                 # - Set UUID
-                self.uuid = self.complete_data["player"]["uuid"]
-                # - Set Login/Logout Info
-                self.last_login = self.complete_data["player"]["lastLogin"]
-                self.last_logout = self.complete_data["player"]["lastLogout"]
-                self.first_login = self.complete_data["player"]["firstLogin"]
-                # - Set User Info
-                self.username = self.complete_data["player"]["displayname"]
+                # self.uuid = self.complete_data["player"]["uuid"]
+                # # - Set Login/Logout Info
+                # self.last_login = self.complete_data["player"]["lastLogin"]
+                # self.last_logout = self.complete_data["player"]["lastLogout"]
+                # self.first_login = self.complete_data["player"]["firstLogin"]
+                # # - Set User Info
+                # self.username = self.complete_data["player"]["displayname"]
                 self.skyblock_profiles = [
                     p["profile_id"]
                     for p in self.complete_data["player"]["stats"]["SkyBlock"]["profiles"].values()
@@ -339,10 +342,76 @@ class HypixelAPI:
                         facecolor=fig.get_facecolor()
                     )
                     plt.close()
+            # - Skyblock Auctions
+            class Auctions:
+                # - Method to Initialize Auctions Object
+                def __init__(self):
+                    self.complete_data = None
+                    self.success = None
+                    self.page = None
+                    self.total_pages = None
+                    self.total_auctions = None
+                    self.last_updated = None
+                    self.auctions = []
+                    self.data = None
+                def METHOD_SET_DATA(self):
+                    if not self.complete_data:
+                        return None
+
+                    self.success = self.complete_data.get("success", False)
+                    self.page = self.complete_data.get("page", 0)
+                    self.total_pages = self.complete_data.get("totalPages", 0)
+                    self.total_auctions = self.complete_data.get("totalAuctions", 0)
+                    self.last_updated = self.complete_data.get("lastUpdated")
+
+                    self.auctions = self.complete_data.get("auctions", [])
+
+                    self.data = {
+                        "success": self.success,
+                        "page": self.page,
+                        "total_pages": self.total_pages,
+                        "total_auctions": self.total_auctions,
+                        "last_updated": self.last_updated,
+                        "auctions": self.auctions
+                    }
+
+                    return self.data
+            class Bazaar:
+                def __init__(self):
+                    self.complete_data = None
+
+                    self.success = None
+                    self.last_updated = None
+
+                    # raw products map
+                    self.products = {}
+
+                    # cleaned output
+                    self.data = None
+
+                def METHOD_SET_DATA(self):
+                    if not self.complete_data:
+                        return None
+
+                    self.success = self.complete_data.get("success", False)
+                    self.last_updated = self.complete_data.get("lastUpdated")
+
+                    self.products = self.complete_data.get("products", {})
+
+                    self.data = {
+                        "success": self.success,
+                        "last_updated": self.last_updated,
+                        "products": self.products
+                    }
+
+                    return self.data
             # - Method to Initialize HypixelSkyblock Object
             def __init__(self):
                 # - Profile Object
                 self.profile = self.Profile()
+                # - Skills Object
+                self.auctions = self.Auctions()
+                self.bazaar = self.Bazaar()
         # - API Key
         self.api_key = api_key
         # - Hypixel Player Object
@@ -386,7 +455,7 @@ class HypixelAPI:
         self.player.METHOD_SET_DATA()
         # - Return Data
         return self.player.data
-    # - Method to Get SkyBlock's Data
+    # - Method to Get SkyBlock's Profile Data
     def get_skyblock_profile(self, profile_id: str):
         # - Get Skyblock Data According to User's Profile
         self.skyblock.profile.complete_data = self._METHOD_GET_DATA(
@@ -397,3 +466,24 @@ class HypixelAPI:
         self.skyblock.profile.METHOD_SET_DATA()
         # - Return Data
         return self.skyblock.profile.data
+    def get_auctions(self, page: int = 0):
+        self.skyblock.auctions.complete_data = self._METHOD_GET_DATA(
+            "skyblock/auctions",
+            page=page
+        )
+        with open("auctions_page_0.json", "w", encoding="utf-8") as f:
+            json.dump(self.skyblock.auctions.complete_data, f, indent=4)
+
+        self.skyblock.auctions.METHOD_SET_DATA()
+
+        return self.skyblock.auctions.data
+    def get_bazaar(self):
+        self.skyblock.bazaar.complete_data = self._METHOD_GET_DATA(
+            "skyblock/bazaar",
+        )
+        with open("bazaar.json", "w", encoding="utf-8") as f:
+            json.dump(self.skyblock.bazaar.complete_data, f, indent=4)
+
+        self.skyblock.bazaar.METHOD_SET_DATA()
+
+        return self.skyblock.bazaar.data
